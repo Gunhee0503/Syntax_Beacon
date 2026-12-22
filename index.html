@@ -144,7 +144,7 @@ h1{font-size:20px;font-weight:900;margin:3px 0 2px}
 .brand{font-family:'Noto Serif KR',serif;font-size:13.5px}.brand b{font-family:'Playfair Display',serif;letter-spacing:.06em;font-size:15px}
 .hubl{color:var(--cream);font:700 12px 'Noto Sans KR';text-decoration:none;border:1px solid rgba(251,236,217,.5);padding:5px 9px;border-radius:8px;white-space:nowrap}
 .hubtop{display:flex;justify-content:flex-start;max-width:400px;margin:0 auto 8px}.hubtop a{color:var(--ink);font:700 12.5px 'Noto Sans KR';text-decoration:none;border:1px solid var(--line);background:#fff;padding:6px 12px;border-radius:999px}
-.ednote{position:fixed;inset:0;z-index:95;background:rgba(10,15,20,.6);display:flex;align-items:center;justify-content:center;padding:18px}
+.ednote{position:fixed;inset:0;z-index:89;background:rgba(10,15,20,.6);display:flex;align-items:center;justify-content:center;padding:18px}
 .ednote .bx{background:#fff;max-width:400px;border-radius:16px;padding:20px 18px;color:var(--ink);line-height:1.6;font-size:14px}.ednote h3{margin:0 0 8px;font-size:16px}.ednote p{margin:0 0 8px}
 .ednote .bt{display:flex;gap:8px;margin-top:14px}.ednote .bt a,.ednote .bt button{flex:1;text-align:center;border-radius:10px;padding:11px;font:700 14px 'Noto Sans KR';cursor:pointer;text-decoration:none}
 .ednote .bt button{border:none;background:var(--ink);color:var(--cream)}.ednote .bt a{border:1px solid var(--line);color:var(--ink);background:#fff}
@@ -519,6 +519,7 @@ h1{font-size:20px;font-weight:900;margin:3px 0 2px}
 <div id="v-login" hidden><div class="gate">
   <div class="gtop"><div class="k">구문의 지도</div><div class="e">THE SYNTAX MAP</div><div class="b" style="font-size:20px">COMPASS · BEACON</div><div class="t">수능∙내신 1등급을 위한 결정적 구문분석</div></div>
   <div class="gcard">
+    <button class="lnk" id="lgCover" style="margin:0 0 10px;text-align:left">← 표지로 돌아가기</button>
     <h2>학생 로그인</h2>
     <div class="hint">처음 한 번만 입력하면 담당 선생님께 승인 요청이 갑니다.<br>승인되면 이 기기에서 바로 학습할 수 있어요.<br>공부할 편(COMPASS 기본편 · BEACON 심화편)은 반 설정에 따라 자동으로 정해져요.</div>
     <div class="fld"><label for="lgName">이름</label><input id="lgName" maxlength="20" autocomplete="name" placeholder="홍길동"></div>
@@ -1541,7 +1542,7 @@ function openCover() {
 }
 $('toHome').onclick = openToc;
 $('toCover').onclick = openCover;
-$('startBtn').onclick = openToc;
+$('startBtn').onclick = () => startLearning();
 function route() {
   const h = location.hash.slice(1);
   const mm = h.match(/^((?:c-)?ch\d\d-u\d\d)(?:-(\w+))?$/);
@@ -1549,7 +1550,7 @@ function route() {
   else if (h === 'contents') { stopAudio(); quizAbort(); showView('toc'); renderHome(); }
   else { stopAudio(); quizAbort(); showView('home'); }
 }
-window.addEventListener('hashchange', () => { if (APP_OK) route(); else if (location.hash === '#admin' && !STAFF) { only('staff'); } });
+window.addEventListener('hashchange', () => { if (APP_OK) route(); else if (location.hash === '#admin' && !STAFF) { only('staff'); } else if (GATE) { if (location.hash === '#login') { STARTED = true; GATE(); } else if (location.hash === '' || location.hash === '#home') { STARTED = false; only('home'); } } });
 
 function media() {
   if (!('mediaSession' in navigator)) return;
@@ -1564,6 +1565,18 @@ function media() {
 const SB = (window.supabase && window.supabase.createClient) ? window.supabase.createClient('https://ucacbqkmckucahvsowtu.supabase.co', 'sb_publishable_Eh7x8AdkJx44szuHJtIbAQ__LmzxNac', { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
 const VIEWS_ALL = ['boot','login','pending','staff','admin','home','toc','unit'];
 let APP_OK = false, ME = null, STAFF = null;
+// 로그인 전에도 표지·이용 가이드·오프닝 영상은 볼 수 있고, '시작하기'를 누를 때 로그인(또는 승인 대기) 화면을 띄움
+let GATE = null, STARTED = false;
+function guestCover(gate) {
+  GATE = gate; setEdition(WANT_ED || 'beacon');
+  const h = location.hash.slice(1);
+  if (h && h !== 'home') gate(); else only('home');   // #login·#contents·유닛 주소로 바로 온 경우는 곧장 로그인
+}
+function startLearning() {
+  if (APP_OK) { openToc(); return; }
+  STARTED = true; history.pushState(null, '', '#login'); if (GATE) GATE();
+}
+function backToCover() { STARTED = false; history.replaceState(null, '', '#home'); only('home'); }
 // 통합앱(PIF Learning Hub)에서 ?ed=compass|beacon 으로 들어옴 → 학생 반 설정과 다르면 안내
 const HUB_URL = 'https://pif-hub.vercel.app/learn/';
 const ED_NAME = { compass: 'COMPASS 기본편', beacon: 'BEACON 심화편' }, ED_RO = { compass: '로', beacon: '으로' };
@@ -1659,10 +1672,13 @@ async function enterApp(st) {
     if (a && Array.isArray(a.courses) && !a.courses.includes('syntax')) { showNoSyntax(st); return; }
   } catch (e) {}
   ME = st; setEdition(st.edition || 'beacon'); await pullProgress(st.student_id);
-  APP_OK = true; reloadState(); route(); edNotice(st);
+  APP_OK = true; reloadState();
+  if (STARTED || location.hash === '#login') { STARTED = false; try { history.replaceState(null, '', '#contents'); } catch (e) {} openToc(); } else route();
+  edNotice(st);
   const who = $('whoami'); if (who) who.textContent = `${st.name} · ${st.class_name}`;
 }
 function showPending(st) {
+  GATE = () => showPending(st);
   only('pending'); $('pdWho').textContent = `${st.name} · ${st.class_name} (${st.class_code})`; say('pdMsg', '');
   clearInterval(window._pd); window._pd = setInterval(checkPending, 20000);
 }
@@ -1676,7 +1692,8 @@ async function checkPending(manual) {
   } catch (e) { if (manual) say('pdMsg', errText(e)); }
 }
 $('pdCheck').onclick = () => checkPending(true);
-$('pdEdit').onclick = () => { clearInterval(window._pd); only('login'); };
+$('pdEdit').onclick = () => { clearInterval(window._pd); GATE = () => only('login'); only('login'); };
+$('lgCover').onclick = backToCover;
 $('lgLast4').oninput = e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); };
 $('lgClass').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
 $('lgGo').onclick = async () => {
@@ -1699,8 +1716,8 @@ $('lgGo').onclick = async () => {
 async function studentLogout() {
   try { await pushSync(); } catch (e) {}
   syncReady = false; stopAudio && stopAudio(); APP_OK = false; await SB.auth.signOut();
-  clearUnitKeys(['sid']);
-  location.hash = ''; location.reload();
+  clearUnitKeys(['sid']); GATE = null;
+  location.hash = 'login'; location.reload();
 }
 
 // ---- staff flow ----
@@ -1970,21 +1987,21 @@ function renderMgmt() {
 
 // ---- boot ----
 async function boot() {
-  if (!SB) { only('login'); say('lgMsg', '앱을 불러오지 못했어요. 새로고침해 주세요.'); return; }
+  if (!SB) { guestCover(() => { only('login'); say('lgMsg', '앱을 불러오지 못했어요. 새로고침해 주세요.'); }); return; }
   SB.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') showRecovery(); });
   try {
     if (HUB_TOKEN && !RECOVERY) await hubHandoff();
     const { data: { session } } = await SB.auth.getSession();
     if (RECOVERY) return;
-    if ((session && session.user && !session.user.is_anonymous) || location.hash === '#admin') { location.replace(HUB_ADMIN); return; }
-    if (session && session.user) {
+    if (location.hash === '#admin') { location.replace(HUB_ADMIN); return; }
+    if (session && session.user && session.user.is_anonymous) {
       const st = await studentStatus();
       if (st && st.status === 'approved') return enterApp(st);
-      if (st && st.status === 'pending') return showPending(st);
-      if (st && st.status === 'rejected') { only('login'); say('lgMsg', '승인되지 않았어요. 정보를 확인해 다시 요청해 주세요.'); return; }
+      if (st && st.status === 'pending') return guestCover(() => showPending(st));
+      if (st && st.status === 'rejected') { guestCover(() => { only('login'); say('lgMsg', '승인되지 않았어요. 정보를 확인해 다시 요청해 주세요.'); }); return; }
     }
-    only('login');
-  } catch (e) { only('login'); say('lgMsg', errText(e)); }
+    guestCover(() => only('login'));
+  } catch (e) { guestCover(() => { only('login'); say('lgMsg', errText(e)); }); }
 }
 boot();
-</script><script src="assets/guide.js?v=2"></script></body></html>
+</script><script src="assets/guide.js?v=3"></script></body></html>

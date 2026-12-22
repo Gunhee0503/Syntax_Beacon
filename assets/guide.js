@@ -18,6 +18,9 @@
   .gd dl div{padding:13px 0;border-bottom:1px solid var(--line)}
   .gd dt{font-size:15px;font-weight:800;line-height:1.5}
   .gd dd{margin:3px 0 0;font-size:14.5px;line-height:1.65;color:#374151}
+  .gd .gvid{display:block;position:relative;width:100%;padding:0;margin-top:14px;border:none;border-radius:14px;overflow:hidden;background:#0f3b4c;cursor:pointer}
+  .gd .gvid img{max-width:none;margin:0;border:none;border-radius:0;aspect-ratio:4/3;object-fit:cover}
+  .gd .gvid span{position:absolute;left:12px;bottom:12px;background:var(--ink);color:var(--cream);font-size:15px;font-weight:600;padding:10px 16px;border-radius:10px}
   .gd .gstart{display:block;width:100%;margin-top:34px;border:none;background:var(--ink);color:var(--cream);font-size:16px;font-weight:600;padding:15px;border-radius:12px;cursor:pointer}
   .gd button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}`;
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
@@ -64,12 +67,15 @@
       ${qa('다른 기기에서도 이어서 할 수 있나요?', '네. 같은 이름, 휴대폰 뒷자리, 반 코드로 들어오면 기록이 이어져요.')}
       ${qa('COMPASS와 BEACON은 어떻게 정해지나요?', 'COMPASS는 기본편, BEACON은 심화편이에요. 반 설정에 따라 자동으로 열려요. 교재와 다르면 담당 선생님께 말해 주세요.')}
     </dl></section>
+    <section><h2>오프닝 영상</h2><p>루카스의 항해가 시작되는 이야기예요. 1분 46초예요.</p>
+      <button type="button" class="gvid"><img src="assets/video/intro-poster.jpg" width="720" height="1280" loading="lazy" alt=""><span>▶ 오프닝 영상 보기</span></button></section>
     <button type="button" class="gstart">학습 시작하기</button>`;
   }
 
   const el = document.createElement('div'); el.className = 'gd'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '이용 가이드');
   $('startBtn').after(el);
-  const draw = () => { el.innerHTML = html(); el.querySelector('.gstart').onclick = openToc; };
+  const draw = () => { el.innerHTML = html(); el.querySelector('.gstart').onclick = startLearning;
+    el.querySelector('.gvid').onclick = () => { playIntro(() => store.set('prologue', 1)); const m = document.querySelector('.ivid .vmute'); if (m) m.click(); }; };   // 여기서 보면 목차 첫 입장 때 다시 나오지 않음
   const base = setEdition; window.setEdition = ed => { base(ed); draw(); };   // 학생의 편이 정해지면 그 편의 화면으로 다시 그림
   draw();
 })();
