@@ -1,16 +1,9 @@
-/* 구문의 지도 · 이용 가이드 (표지·목차에서 열림). index.html 끝에서 한 줄로 불러옵니다. */
+/* 구문의 지도 · 이용 가이드 (표지 아래에 바로 이어서 표시). index.html 끝에서 한 줄로 불러옵니다. */
 (() => {
   const css = `
-  .gdbtn{display:block;width:100%;max-width:400px;margin:8px auto 6px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:700 15px 'Noto Sans KR';padding:12px;border-radius:12px;cursor:pointer}
-  .toch .gdlink{margin-left:auto;align-self:center;border:1px solid var(--navy);background:#fff;color:var(--navy);font-size:13px;font-weight:600;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
-  .gd{position:fixed;inset:0;z-index:90;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;color:var(--ink);word-break:keep-all;overflow-wrap:break-word}
+  .gd{max-width:400px;margin:34px auto 30px;color:var(--ink);word-break:keep-all;overflow-wrap:break-word}
   .gd,.gd *{font-family:'Paperlogy','Noto Sans KR',sans-serif;box-sizing:border-box}
-  .gd:focus{outline:none}
-  .gd .gh{position:sticky;top:0;z-index:2;background:var(--navy);color:var(--cream)}
-  .gd .gh>div{max-width:560px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}
-  .gd .gh button{border:1px solid rgba(251,236,217,.5);background:transparent;color:var(--cream);font-size:14px;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer}
-  .gd .gw{max-width:560px;margin:0 auto;padding:26px 16px 40px}
-  .gd h1{font-size:25px;font-weight:800;line-height:1.35;margin:0 0 8px}
+  .gd .gt{font-size:24px;font-weight:800;line-height:1.35;margin:0 0 8px}
   .gd p{font-size:15px;line-height:1.7;margin:0}
   .gd .path{list-style:none;margin:18px 0 0;padding:0;border-top:2px solid var(--ink)}
   .gd .path li{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.55}
@@ -26,7 +19,7 @@
   .gd dt{font-size:15px;font-weight:800;line-height:1.5}
   .gd dd{margin:3px 0 0;font-size:14.5px;line-height:1.65;color:#374151}
   .gd .gstart{display:block;width:100%;margin-top:34px;border:none;background:var(--ink);color:var(--cream);font-size:16px;font-weight:600;padding:15px;border-radius:12px;cursor:pointer}
-  .gdbtn:focus-visible,.gdlink:focus-visible,.gd button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}`;
+  .gd button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}`;
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
 
   const SIZE = {"b-final": [716, 464], "b-gram": [716, 590], "b-listen": [716, 1106], "b-mon": [716, 230], "b-read": [716, 1360], "b-unitrow": [636, 172], "b-write": [716, 894], "c-final": [716, 464], "c-gram": [716, 528], "c-listen": [716, 1064], "c-mon": [716, 230], "c-read": [716, 1360], "c-unitrow": [636, 172], "c-write": [716, 832]};
@@ -34,11 +27,10 @@
   const step = (t, s, p, n, alt) => `<div class="st"><h3>${t}<span>${s}</span></h3><p>${p}</p>${pic(n, alt)}</div>`;
   const qa = (q, a) => `<div><dt>${q}</dt><dd>${a}</dd></div>`;
 
-  function html(fromCover) {
+  function html() {
     const passage = TOC.some(c => c.units.some(u => UNITS[u.id] && UNITS[u.id].RD.some(q => q.passage)));
     const items = (WORLD.items || []).map(x => qa(`${x.ic} ${x.name}`, `${x.eff}<br>Chapter ${+x.ch}의 유닛을 모두 끝내면 얻어요.`)).join('');
-    return `<div class="gh"><div><span>구문의 지도 ${ED_INFO[EDITION].b} 이용 가이드</span><button type="button" class="gx">닫기</button></div></div><div class="gw">
-    <h1>한 유닛은 다섯 문장이에요</h1>
+    return `<h2 class="gt">한 유닛은 다섯 문장이에요</h2>
     <p>문장을 하나씩 끝낸 다음, 다섯 문장을 섞어 시험을 보면 유닛이 완료돼요.</p>
     <ol class="path">
       <li><b>문장 라운드</b><span>한 문장마다 듣기 ${NEED}회, 문법, 서술형, 독해</span></li>
@@ -72,31 +64,12 @@
       ${qa('다른 기기에서도 이어서 할 수 있나요?', '네. 같은 이름, 휴대폰 뒷자리, 반 코드로 들어오면 기록이 이어져요.')}
       ${qa('COMPASS와 BEACON은 어떻게 정해지나요?', 'COMPASS는 기본편, BEACON은 심화편이에요. 반 설정에 따라 자동으로 열려요. 교재와 다르면 담당 선생님께 말해 주세요.')}
     </dl></section>
-    <button type="button" class="gstart">${fromCover ? '학습 시작하기' : '목차로 돌아가기'}</button></div>`;
+    <button type="button" class="gstart">학습 시작하기</button>`;
   }
 
-  let el = null, after = null, opener = null;
-  function close() {
-    if (!el) return; el.remove(); el = null; document.body.style.overflow = '';
-    const f = after; after = null; if (f) f(); else if (opener) opener.focus({ preventScroll: true });
-  }
-  function open(fromCover, btn) {
-    if (el) return; opener = btn;
-    el = document.createElement('div'); el.className = 'gd'; el.tabIndex = -1;
-    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '이용 가이드');
-    el.innerHTML = html(fromCover); document.body.appendChild(el); document.body.style.overflow = 'hidden'; el.focus();
-    history.pushState({ guide: 1 }, '');   // 휴대폰 뒤로가기로도 닫히게
-    el.querySelector('.gx').onclick = () => history.back();
-    el.querySelector('.gstart').onclick = () => { if (fromCover) after = openToc; history.back(); };
-  }
-  window.addEventListener('popstate', close);
-  document.addEventListener('keydown', e => { if (!el) return;
-    if (e.key === 'Escape') history.back();
-    if (e.key === 'Tab') { const b = el.querySelectorAll('button'), a = b[0], z = b[b.length - 1];   // 초점이 가이드 밖으로 나가지 않게
-      if (e.shiftKey && (document.activeElement === a || document.activeElement === el)) { e.preventDefault(); z.focus(); }
-      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } });
-
-  const mk = (cls, t, cover) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = t; b.onclick = () => open(cover, b); return b; };
-  $('startBtn').after(mk('gdbtn', '이용 가이드 보기', true));
-  document.querySelector('#v-toc .toch').appendChild(mk('gdlink', '이용 가이드', false));
+  const el = document.createElement('div'); el.className = 'gd'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '이용 가이드');
+  $('startBtn').after(el);
+  const draw = () => { el.innerHTML = html(); el.querySelector('.gstart').onclick = openToc; };
+  const base = setEdition; window.setEdition = ed => { base(ed); draw(); };   // 학생의 편이 정해지면 그 편의 화면으로 다시 그림
+  draw();
 })();
