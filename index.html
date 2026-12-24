@@ -144,6 +144,8 @@ h1{font-size:20px;font-weight:900;margin:3px 0 2px}
 .brand{font-family:'Noto Serif KR',serif;font-size:13.5px}.brand b{font-family:'Playfair Display',serif;letter-spacing:.06em;font-size:15px}
 .hubl{color:var(--cream);font:700 12px 'Noto Sans KR';text-decoration:none;border:1px solid rgba(251,236,217,.5);padding:5px 9px;border-radius:8px;white-space:nowrap}
 .hubtop{display:flex;justify-content:flex-start;max-width:400px;margin:0 auto 8px}.hubtop a{color:var(--ink);font:700 12.5px 'Noto Sans KR';text-decoration:none;border:1px solid var(--line);background:#fff;padding:6px 12px;border-radius:999px}
+.freebar{border:1px solid var(--navy);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--soft)}.freebar b{display:block;font-size:14px;margin-bottom:8px}.freebar p{font-size:13px;line-height:1.5;margin:8px 0 0;color:#1f3d44;word-break:keep-all}.freebar .seg button{padding:10px 4px;font-size:14px}
+.rsteps.free span{cursor:pointer;border:1px solid var(--navy);padding:10px 0}.rsteps.free span:not(.on):not(.ok):not(.no){background:#fff;color:var(--navy)}
 .ednote{position:fixed;inset:0;z-index:89;background:rgba(10,15,20,.6);display:flex;align-items:center;justify-content:center;padding:18px}
 .ednote .bx{background:#fff;max-width:400px;border-radius:16px;padding:20px 18px;color:var(--ink);line-height:1.6;font-size:14px}.ednote h3{margin:0 0 8px;font-size:16px}.ednote p{margin:0 0 8px}
 .ednote .bt{display:flex;gap:8px;margin-top:14px}.ednote .bt a,.ednote .bt button{flex:1;text-align:center;border-radius:10px;padding:11px;font:700 14px 'Noto Sans KR';cursor:pointer;text-decoration:none}
@@ -584,6 +586,7 @@ h1{font-size:20px;font-weight:900;margin:3px 0 2px}
   <div class="top"><button class="back" id="toCover">← 표지</button><span class="brand">구문의 지도 · <b class="edB">BEACON</b></span><a class="hubl" href="https://pif-hub.vercel.app/learn/">⌂ PIF 홈</a></div>
   <div class="beam"><i style="background:var(--red)"></i><i style="background:var(--pink)"></i><i style="background:var(--blue)"></i><i style="background:var(--teal)"></i></div>
   <div class="toc">
+    <div id="freeBar" class="freebar" hidden><b>선생님·테스트용</b><div class="seg"><button data-e="compass">COMPASS 기본편</button><button data-e="beacon">BEACON 심화편</button></div><p>다섯 문장과 문법·서술형·독해, 최종 복습을 순서와 상관없이 열 수 있어요.</p></div>
     <div id="seaMap"></div>
     <div class="toch"><span>VOYAGE</span><b>해역별 목차</b></div>
     <div id="tocList"></div>
@@ -711,13 +714,15 @@ const rStage = i => (heard[i] || 0) < NEED ? 'listen' : (SUB.find(k => !(k in (r
 const rDoneN = () => D.filter((_, i) => rStage(i) === 'done').length;
 const roundsDone = () => rDoneN() === D.length;
 const firstOpen = () => { const i = D.findIndex((_, j) => rStage(j) !== 'done'); return i < 0 ? 0 : i; };
-const unlocked = i => twinDone(UID) || D.slice(0, i).every((_, j) => rStage(j) === 'done');
+let FREE = false;   // 선생님용·테스트용 계정(반 코드 TEST…): 두 편 모두 열람 + 문장·단계 잠금 없음
+const isFreeClass = code => /^TEST/i.test(code || '');
+const unlocked = i => FREE || twinDone(UID) || D.slice(0, i).every((_, j) => rStage(j) === 'done');
 const stars = pct => pct >= 1 ? 3 : pct >= .8 ? 2 : pct >= CUT ? 1 : 0;
 const starStr = n => '★★★'.split('').map((s, i) => `<i class="${i < n ? 'on' : ''}">★</i>`).join('');
 const fmtMin = s => { const m = Math.floor(s / 60); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };
 function stepState(t) {
   if (t === 'listen') return roundsDone() ? 'done' : 'open';
-  if (t === 'final') return fDone() ? 'done' : roundsDone() ? 'open' : 'lock';
+  if (t === 'final') return fDone() ? 'done' : roundsDone() || FREE ? 'open' : 'lock';
   return allDone() ? 'done' : 'open';
 }
 const LOCK_MSG = { final: '5개 문장 라운드를 모두 마치면 열려요' };
@@ -789,7 +794,8 @@ function renderSteps() {
   const g = $('guidebar');
   if (curTab === 'listen') {
     const st = rStage(cur);
-    g.innerHTML = roundsDone() ? `<b>문장 라운드 5/5 완료 ✓</b> ${fDone() ? '최종 복습까지 통과했어요!' : '이제 <b>최종 복습</b>으로 마지막 일격!'}<span class="gp">문장을 더 들어도 좋아요. 반복할수록 입에 붙어요.</span>`
+    g.innerHTML = FREE && !roundsDone() ? '<b>선생님·테스트용</b> 문장 번호와 <b>문법·서술형·독해</b> 칸을 눌러 원하는 문제를 바로 열어 보세요.<span class="gp">듣기를 건너뛰어도 되고, 최종 복습도 바로 열려요</span>'
+      : roundsDone() ? `<b>문장 라운드 5/5 완료 ✓</b> ${fDone() ? '최종 복습까지 통과했어요!' : '이제 <b>최종 복습</b>으로 마지막 일격!'}<span class="gp">문장을 더 들어도 좋아요. 반복할수록 입에 붙어요.</span>`
       : `<b>문장 라운드 ${rDoneN()}/5</b> 한 문장씩 <b>듣기 2회 → 문법 → 서술형 → 독해</b>를 끝내고 다음 문장으로!<span class="gp">${st === 'listen' ? '1회차: 해석 보며 뜻 잡기 → 2회차: 영어 보며 소리 내어 따라 읽기 · 중간에 넘기면 횟수에 안 들어가요' : `제한시간 문법 ${G_SEC}초 · 서술형 ${W_SEC}초 · ${rSecTxt()} · 틀려도 해설을 보고 넘어가요`}</span>`;
   }
   else if (curTab === 'final') g.innerHTML = `<b>최종 복습</b> 5문장의 문법·서술형·독해 <b>15문항</b>을 섞어서 풀어요 · 전체 <b>60% 이상</b>이면 통과<span class="gp">문법 ${G_SEC}초 · 서술형 ${W_SEC}초 · ${rSecTxt()} · 시간이 끝나면 자동으로 넘어가요</span>`;
@@ -836,6 +842,10 @@ function show(i) {
   const cell = (lab, cls) => `<span class="${cls}">${lab}</span>`;
   $('rsteps').innerHTML = cell(`${h >= NEED ? '✓' : '🎧'} 듣기 ${Math.min(h, NEED)}/${NEED}`, h >= NEED ? 'ok' : st === 'listen' ? 'on' : '')
     + SUB.map(k => k in r ? cell(`${isOk(k, i, r[k]) ? '⭕' : '❌'} ${SUBL[k]}`, isOk(k, i, r[k]) ? 'ok' : 'no') : cell(SUBL[k], st === k ? 'on' : '')).join('');
+  $('rsteps').classList.toggle('free', FREE);
+  if (FREE) [...$('rsteps').children].forEach((c, j) => { c.setAttribute('role', 'button'); c.tabIndex = 0;
+    c.onclick = () => { if (j === 0) $('bMain').scrollIntoView({ block: 'center' }); else rqStart(i, SUB[j - 1]); };
+    c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.onclick(); } }; });
   $('rguide').className = 'rguide' + (st === 'done' ? ' ok' : '');
   $('rguide').innerHTML = st === 'listen' ? (h === 0 ? (kov === 'off' ? `<span class="rn">1회차</span><span>문장의 <b>뜻을 떠올리며</b> 들어 보세요.</span>` : `<span class="rn">1회차</span><span>아래 <b>해석</b>을 먼저 읽고, 뜻을 떠올리며 들어 보세요.</span>`)
       : `<span class="rn">2회차</span><span><b>영어 문장</b>을 눈으로 따라가며 <b>소리 내어 따라 읽어요</b>.</span>`)
@@ -1051,6 +1061,7 @@ function rqFeedback(i, k, v) {
 }
 function rqRoundEnd(i) {
   rqShow(false);
+  if (FREE && !roundsDone()) { cur = i; store.set('pos', cur); show(cur); renderSteps(); window.scrollTo(0, 0); toast(`${D[i].n}번 문장 문제를 끝냈어요 · 원하는 문장을 골라 보세요`); return; }
   const r = rnd[i], sc = SUB.filter(k => isOk(k, i, r[k])).length;
   if (roundsDone()) {
     cur = i; show(cur); renderSteps(); confetti(3);
@@ -1500,7 +1511,10 @@ const isPast = id => !!(UNITS[id] && UNITS[id].ed !== EDITION);
 function edLabel() { const past = U && U.ed !== EDITION; document.querySelectorAll('#v-unit .edB').forEach(x => x.textContent = ED_INFO[U.ed].b + (past ? ' · 지난 학습' : ''));
   const bar = $('pastBar'); if (bar) { bar.hidden = !(past || twinDone(UID)); bar.textContent = past ? `${ED_INFO[U.ed].b}에서 공부했던 단원을 다시 보는 중이에요. 여기서 한 학습은 ${ED_INFO[U.ed].b} 기록에 저장돼요.` : `${ED_INFO[otherEd()].b}에서 이미 끝낸 단원이라, 원하는 문장부터 자유롭게 학습할 수 있어요.`; } }
 let openCh = store.get('openCh', ['01']);
+document.querySelectorAll('#freeBar button').forEach(b => b.onclick = () => { if (!FREE || b.dataset.e === EDITION) return;
+  setEdition(b.dataset.e); try { sessionStorage.setItem('freeEd', EDITION); } catch (e) {} renderHome(); });
 function renderHome() {
+  $('freeBar').hidden = !FREE; document.querySelectorAll('#freeBar button').forEach(b => { b.classList.toggle('on', b.dataset.e === EDITION); b.setAttribute('aria-pressed', b.dataset.e === EDITION); });
   $('seaMap').innerHTML = seaMapHTML(); $('btnStory').onclick = () => showPrologue(); $('btnChars').onclick = () => showChars(); $('btnVideo').onclick = () => playIntro(); $('btnBag').onclick = () => showBag();
   $('tocList').innerHTML = pastHTML() + TOC.map(c => {
     const ready = c.units.filter(u => u.ready).length, op = openCh.includes(c.ch);
@@ -1515,6 +1529,7 @@ function renderHome() {
   });
 }
 function pastHTML() {
+  if (FREE) return '';   // 위쪽 전환 버튼으로 두 편을 오가므로 필요 없음
   const oe = otherEd(), L = TOCS[oe].flatMap(c => c.units.map(u => Object.assign({ ch: c.ch }, u))).filter(u => u.ready && hasRec(u.id));
   if (!L.length) return '';
   const nd = L.filter(u => unitStat(u.id).done).length;
@@ -1546,6 +1561,7 @@ $('startBtn').onclick = () => startLearning();
 function route() {
   const h = location.hash.slice(1);
   const mm = h.match(/^((?:c-)?ch\d\d-u\d\d)(?:-(\w+))?$/);
+  if (FREE && mm && UNITS[mm[1]] && UNITS[mm[1]].ed !== EDITION) setEdition(UNITS[mm[1]].ed);
   if (mm && UNITS[mm[1]] && (UNITS[mm[1]].ed === EDITION || hasRec(mm[1]))) { setUnit(mm[1]); showView('unit'); edLabel(); goTab(mm[2] || 'listen'); }
   else if (h === 'contents') { stopAudio(); quizAbort(); showView('toc'); renderHome(); }
   else { stopAudio(); quizAbort(); showView('home'); }
@@ -1671,7 +1687,10 @@ async function enterApp(st) {
     const r = await SB.rpc('vt_my_access'); const a = r.data && r.data[0];
     if (a && Array.isArray(a.courses) && !a.courses.includes('syntax')) { showNoSyntax(st); return; }
   } catch (e) {}
-  ME = st; setEdition(st.edition || 'beacon'); await pullProgress(st.student_id);
+  ME = st; FREE = isFreeClass(st.class_code);
+  let ed0 = st.edition || 'beacon';
+  if (FREE) { try { ed0 = WANT_ED || sessionStorage.getItem('freeEd') || ed0; sessionStorage.setItem('freeEd', ed0); sessionStorage.removeItem('wantEd'); } catch (e) {} WANT_ED = null; }
+  setEdition(ed0); await pullProgress(st.student_id);
   APP_OK = true; reloadState();
   if (STARTED || location.hash === '#login') { STARTED = false; try { history.replaceState(null, '', '#contents'); } catch (e) {} openToc(); } else route();
   edNotice(st);
