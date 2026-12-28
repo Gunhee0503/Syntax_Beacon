@@ -603,7 +603,7 @@ h1{font-size:20px;font-weight:900;margin:3px 0 2px}
     <p class="ls">유닛마다 핵심 구문을 영상으로 먼저 정리하고, 앱에서 다섯 문장으로 듣고·고르고·쓰고·읽으며 내 것으로 만들어요.</p>
     <div class="lbox" id="lecBox"></div>
     <div class="lm" id="lecMeta"></div>
-    <div class="lf"><span class="lc" id="lecCnt"></span>강의는 계속 업데이트돼요. 결석·보충이 필요하면 담당 선생님이 <b>일일리포트</b>로 해당 유닛 강의를 보내 드려요. <a id="lecAll" target="_blank" rel="noopener">유튜브에서 강의 목록 보기 →</a></div>
+    <div class="lf"><span class="lc">1강 맛보기</span>전체 강의는 PIF영어 수강생 전용이에요. 결석·보충이 필요하면 담당 선생님이 <b>일일리포트</b>로 해당 유닛 강의를 보내 드려요.</div>
   </div>
   <div class="foot edFoot">구문의 지도 심화편 BEACON · 수능∙내신 1등급을 위한 결정적 구문분석</div>
   <div class="pif"><img src="pif_logo.png" alt="PIF EDUCATION"><div class="q"><b>문의</b><a href="tel:025557229">02-555-7229</a><i>|</i><a href="tel:01095467229">010-9546-7229</a></div></div>
@@ -1542,7 +1542,8 @@ function setEdition(ed) {
   if (UNITS[UID] && UNITS[UID].ed !== ed) { const f = Object.values(UNITS).find(u => u.ed === ed); if (f) setUnit(f.id); }
   lecPromo();
 }
-/* 표지 '강의 맛보기': 유튜브 재생목록(BEACON·COMPASS 개념 영상)에서 그 편 가장 앞 유닛 영상을 보여 줌
+/* 표지 '강의 맛보기': 유튜브 재생목록(BEACON·COMPASS 개념 영상)에서 그 편 1강(가장 앞 유닛) 영상 하나만 보여 줌
+   - 강의는 유튜브 비공개 운영이라 재생목록 링크·편 수는 표지에 내보이지 않음
    - 목록은 통합앱 Edge Function hub-yt가 3시간마다 유튜브에서 새로 읽음 → 재생목록에 올리면 자동 반영 */
 const LEC_FN = 'https://ucacbqkmckucahvsowtu.supabase.co/functions/v1/hub-yt';
 let LEC_P = null;
@@ -1557,13 +1558,11 @@ async function lecPromo() {
   const ed = EDITION, L = await lecLoad(); if (ed !== EDITION) return;
   const items = L ? [].concat(...L.map(l => l.items || [])).filter(v => v.ed === ed && v.unit).sort((a, b) => a.ch - b.ch || a.u - b.u) : [];
   if (!items.length) { box.hidden = true; return; }
-  const v = items[0], list = L.find(l => (l.items || []).some(x => x.id === v.id)), pad = n => String(n).padStart(2, '0'), esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const v = items[0], pad = n => String(n).padStart(2, '0'), esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const lb = $('lecBox');
   lb.innerHTML = `<button type="button" aria-label="강의 맛보기 재생" style="background-image:url(https://i.ytimg.com/vi/${v.id}/hqdefault.jpg)"><span class="pl"></span></button>`;
   lb.firstChild.onclick = () => { lb.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0&modestbranding=1&playsinline=1&autoplay=1" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`; };
   $('lecMeta').innerHTML = `<b>${ED_INFO[ed].b} · Ch${pad(v.ch)} ${esc(v.chName || '')} · Unit ${pad(v.u)}</b>${esc(v.name)}`;
-  $('lecCnt').textContent = `${ED_INFO[ed].b} ${items.length}편 공개`;
-  $('lecAll').href = 'https://www.youtube.com/playlist?list=' + encodeURIComponent(list ? list.id : '');
   box.hidden = false;
 }
 function unitStat(id) {
