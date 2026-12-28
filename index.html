@@ -316,6 +316,13 @@ h1{font-size:20px;font-weight:900;margin:3px 0 2px}
 .rsteps span{flex:1;text-align:center;font-size:11.5px;font-weight:800;padding:6px 0;border-radius:8px;background:#f1efe9;color:#9a958c;white-space:nowrap}
 .rsteps span.on{background:var(--navy);color:#fff;box-shadow:0 0 0 3px rgba(46,90,100,.15)}
 .rsteps span.ok{background:#dcfce7;color:#15803d}.rsteps span.no{background:#fee2e2;color:#b91c1c}
+.rsteps span.redo{cursor:pointer;position:relative;outline:1px dashed currentColor;outline-offset:-3px}
+.rsteps span.redo:active{transform:scale(.97)}
+.rsteps .rd{flex:none;background:none;padding:0;border-radius:0;font-weight:900;margin-left:3px;opacity:.75}
+.redobar{display:flex;gap:6px;margin:-2px 0 12px}
+.redobar button{flex:1;border:1px solid var(--navy);background:#fff;color:var(--navy);font-weight:800;font-size:12.5px;border-radius:10px;padding:9px 6px;cursor:pointer}
+.redobar button:active{background:var(--soft)}
+.pbadge{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:900;color:#7c3aed;background:#ede9fe;border-radius:6px;padding:1px 6px;vertical-align:middle}
 .qkind{font-size:11.5px;font-weight:900;border-radius:6px;padding:2px 8px;background:#eef2ff;color:#3730a3;margin-left:4px}
 .sgh{font-weight:900;font-size:13.5px;color:var(--navy);margin:16px 0 0;padding-left:2px}
 .rqend{text-align:center;font-size:13px;color:var(--mute);margin-top:8px}
@@ -670,7 +677,7 @@ function withUnit(id, fn) { const prev = UID; UID = id; try { return fn(); } fin
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 const esc2 = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let cur = 0, playing = false, paused = false, rate = 1, view = 'text', kov = 'auto', curKind = 'track';
-let heard, daily, gAtt, wAtt, rAtt, fAtt, rnd, itm, tsec, tday, gRes, wRes, rRes;
+let heard, daily, gAtt, wAtt, rAtt, fAtt, rnd, itm, tsec, tday, gRes, wRes, rRes, prac;
 const SUB = ['g', 'w', 'r'], SUBL = { g: '문법', w: '서술형', r: '독해' }, SEC = { g: G_SEC, w: W_SEC, r: R_SEC };
 // 문장별 라운드 답안 { g: 선택, w: [빈칸], r: 선택 } — 예전 방식 기록이 있으면 마지막 시험 답안으로 채움
 function rndFrom(u, gA, wA, rA, saved) {
@@ -685,6 +692,7 @@ function reloadState() {
   heard = store.get('heard', [0,0,0,0,0]); daily = store.get('daily', {});
   gAtt = store.get('gAtt', []); wAtt = store.get('wAtt', []); rAtt = store.get('rAtt', []); fAtt = store.get('fAtt', []);
   rnd = rndFrom(U, gAtt, wAtt, rAtt, store.get('rnd', null));
+  prac = store.get('prac', {}) || {};
   itm = Object.assign({ l: 0, s: 0, g: 0, q: {} }, store.get('itm', null) || {});
   tsec = store.get('time', 0); tday = store.get('tday', {});
   gRes = store.get('gRes', [null,null,null,null,null]); wRes = store.get('wRes', [null,null,null,null,null]); rRes = store.get('rRes', [null,null,null,null,null]);
@@ -841,18 +849,30 @@ function show(i) {
   $('en').classList.toggle('blind', view === 'blind');
   const cell = (lab, cls) => `<span class="${cls}">${lab}</span>`;
   $('rsteps').innerHTML = cell(`${h >= NEED ? '✓' : '🎧'} 듣기 ${Math.min(h, NEED)}/${NEED}`, h >= NEED ? 'ok' : st === 'listen' ? 'on' : '')
-    + SUB.map(k => k in r ? cell(`${isOk(k, i, r[k]) ? '⭕' : '❌'} ${SUBL[k]}`, isOk(k, i, r[k]) ? 'ok' : 'no') : cell(SUBL[k], st === k ? 'on' : '')).join('');
+    + SUB.map(k => k in r ? cell(`${isOk(k, i, r[k]) ? '⭕' : '❌'} ${SUBL[k]}<span class="rd">↻</span>`, (isOk(k, i, r[k]) ? 'ok' : 'no') + ' redo') : cell(SUBL[k], st === k ? 'on' : '')).join('');
   $('rsteps').classList.toggle('free', FREE);
-  if (FREE) [...$('rsteps').children].forEach((c, j) => { c.setAttribute('role', 'button'); c.tabIndex = 0;
-    c.onclick = () => { if (j === 0) $('bMain').scrollIntoView({ block: 'center' }); else rqStart(i, SUB[j - 1]); };
+  [...$('rsteps').children].forEach((c, j) => { const k = SUB[j - 1], done = j > 0 && k in r;
+    if (!FREE && !done) { c.onclick = null; c.removeAttribute('role'); c.removeAttribute('tabindex'); return; }
+    c.setAttribute('role', 'button'); c.tabIndex = 0;
+    c.title = done ? `${SUBL[k]} 다시 풀기 (연습 · 기록은 그대로)` : '';
+    c.onclick = () => { if (j === 0) $('bMain').scrollIntoView({ block: 'center' }); else if (done) rqStart(i, k, { practice: true }); else rqStart(i, k); };
     c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.onclick(); } }; });
+  const answered = SUB.filter(k => k in r);
+  let rb = $('redobar'); if (!rb) { rb = document.createElement('div'); rb.id = 'redobar'; rb.className = 'redobar'; $('rguide').after(rb); }
+  rb.hidden = !answered.length;
+  rb.innerHTML = answered.length ? (answered.length === 3 ? `<button data-k="all">🔁 이 문장 3문제 다시 풀기</button>` : '')
+    + (answered.some(k => !isOk(k, i, r[k])) ? `<button data-k="wrong">❌ 틀린 문제만 다시</button>` : '') : '';
+  rb.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const list = b.dataset.k === 'all' ? answered.slice() : answered.filter(k => !isOk(k, i, r[k]));
+    if (list.length) rqStart(i, list[0], { practice: true, rest: list.slice(1) });
+  });
   $('rguide').className = 'rguide' + (st === 'done' ? ' ok' : '');
   $('rguide').innerHTML = st === 'listen' ? (h === 0 ? (kov === 'off' ? `<span class="rn">1회차</span><span>문장의 <b>뜻을 떠올리며</b> 들어 보세요.</span>` : `<span class="rn">1회차</span><span>아래 <b>해석</b>을 먼저 읽고, 뜻을 떠올리며 들어 보세요.</span>`)
       : `<span class="rn">2회차</span><span><b>영어 문장</b>을 눈으로 따라가며 <b>소리 내어 따라 읽어요</b>.</span>`)
     : st === 'g' ? `<span class="rn">문법</span><span>듣기 통과 ✓ 이제 이 문장의 <b>[ ]에 알맞은 것</b>을 ${G_SEC}초 안에 골라요. 아래 학습 노트를 먼저 훑어봐도 좋아요.</span>`
     : st === 'w' ? `<span class="rn">서술형</span><span>보기 단어를 <b>알맞은 형태로 바꿔</b> 빈칸을 채워요. 제한시간 ${W_SEC}초.</span>`
     : st === 'r' ? (RD[rdIdx(i)].passage ? `<span class="rn">독해</span><span>이 문장이 들어 있는 <b>지문</b>을 읽고 <b>${RD[rdIdx(i)].type}</b>를 골라요. 밑줄 친 문장이 열쇠! 제한시간 ${RP_SEC}초.</span>` : `<span class="rn">독해</span><span>이 문장의 <b>${RD[rdIdx(i)].type}</b>를 5개 선택지에서 골라요. 제한시간 ${R_SEC}초.</span>`)
-    : `<span class="rn">클리어 ✓</span><span>이 문장 라운드를 마쳤어요! 설정에서 <b>문장 가리기</b>를 켜고 한 번 더 들어 보면 실력이 쑥 올라요.</span>`;
+    : `<span class="rn">클리어 ✓</span><span>이 문장 라운드를 마쳤어요! 위의 <b>문법·서술형·독해 칸(↻)</b>을 누르면 언제든 <b>다시 풀 수</b> 있어요 (연습이라 기록은 그대로). 설정에서 <b>문장 가리기</b>를 켜고 한 번 더 들어 봐도 좋아요.</span>`;
   $('ldots').innerHTML = `${[0,1].map(k => `<i class="${h > k ? 'on' : ''}"></i>`).join('')}<span style="margin-left:4px">${h}회 들음</span>`;
   $('nnum').textContent = 'SENTENCE ' + String(s.n).padStart(2,'0');
   const vc = v => `<div class="vc"><div><span class="w">${v.w}</span><span class="k">${v.ko}</span>${v.lv ? `<span style="margin-left:6px;font-size:11px;font-weight:700;color:#1d4ed8;background:#dbeafe;border-radius:4px;padding:1px 6px">${v.lv}</span>` : ''}</div><div class="d">Def: ${v.def}</div><ul>${v.ex.map(e => `<li>• ${e}</li>`).join('')}</ul><div class="e">어원: ${v.et}</div></div>`;
@@ -1043,15 +1063,30 @@ function countdown(big, sub, ms, then) {
   setTimeout(() => { cd.remove(); if (Q.running) then(); }, ms);
 }
 // 라운드: 한 문장의 한 문항
-function rqStart(i, k) {
+function rqStart(i, k, opt) {
+  opt = opt || {};
   stopAudio(); quizAbort();
-  Object.assign(Q, { mode: 'round', items: [{ k, i }], box: 'rqBox', i: 0, ans: [], running: true, to: 0, tok: { g: 0, w: 0, r: 0 }, lock: false, used: Object.assign({}, itm.q || {}), frozen: 0 });
+  Object.assign(Q, { mode: 'round', items: [{ k, i }], box: 'rqBox', i: 0, ans: [], running: true, to: 0, tok: { g: 0, w: 0, r: 0 }, lock: false, used: opt.practice ? {} : Object.assign({}, itm.q || {}), frozen: 0, practice: !!opt.practice, rest: opt.rest || [] });
   rqShow(true); $('rqBox').innerHTML = '';
-  countdown(`${k === 'g' ? '📝' : k === 'w' ? '✍️' : '📖'} ${SUBL[k]}`, `${D[i].n}번 문장 · ${secOf(k, i)}초 · 집중!`, 900, quizQ);
+  countdown(`${opt.practice ? '🔁' : k === 'g' ? '📝' : k === 'w' ? '✍️' : '📖'} ${SUBL[k]}`, `${D[i].n}번 문장 · ${secOf(k, i)}초 · ${opt.practice ? '다시 풀기 (연습)' : '집중!'}`, 900, quizQ);
 }
 function rqFeedback(i, k, v) {
   const idx = k === 'r' ? rdIdx(i) : i, a = { a: [], w: itemWrong(k, i, v) }; a.a[idx] = v;
-  const nx = SUB[SUB.indexOf(k) + 1], ok = isOk(k, i, v);
+  const ok = isOk(k, i, v);
+  if (Q.practice) {
+    const rest = Q.rest || [], nx2 = rest[0], was = rnd[i] && k in rnd[i] ? isOk(k, i, rnd[i][k]) : null;
+    $('rqBox').innerHTML = `<div class="qcard"><div class="qtop"><span class="qno">${D[i].n}번 문장 · ${SUBL[k]} ${ok ? '⭕ 정답' : '❌ 해설 확인'}<span class="pbadge">연습</span></span></div>${rvItem(k, idx, a, false)}`
+      + `<div class="rqend" style="margin-top:8px">${was === false && ok ? '처음엔 틀렸던 문제를 이번엔 맞혔어요! 👏 ' : ''}연습 풀이라 라운드 기록·점수는 그대로예요.</div></div>`
+      + (nx2 ? `<button class="big go" id="rqNext" style="margin-top:10px">다음: ${SUBL[nx2]} 다시 풀기 →</button>` : '')
+      + `<div style="display:flex;gap:8px;margin-top:10px"><button class="big" id="rqAgain" style="flex:1">🔁 한 번 더</button><button class="big${nx2 ? '' : ' go'}" id="rqBack" style="flex:1">문장으로 돌아가기</button></div>`;
+    if (nx2) $('rqNext').onclick = () => rqStart(i, nx2, { practice: true, rest: rest.slice(1) });
+    $('rqAgain').onclick = () => rqStart(i, k, { practice: true, rest });
+    $('rqBack').onclick = () => { rqShow(false); cur = i; show(cur); renderSteps(); window.scrollTo(0, 0); };
+    if (ok) confetti(1);
+    window.scrollTo(0, Math.max(0, $('chips').getBoundingClientRect().top + scrollY - 8));
+    return;
+  }
+  const nx = SUB[SUB.indexOf(k) + 1];
   $('rqBox').innerHTML = `<div class="qcard"><div class="qtop"><span class="qno">${D[i].n}번 문장 · ${SUBL[k]} ${ok ? '⭕ 정답' : '❌ 해설 확인'}</span></div>${rvItem(k, idx, a, false)}</div>`
     + `<button class="big go" id="rqNext" style="margin-top:10px">${nx ? `다음: ${SUBL[nx]} 문제 (${SEC[nx]}초) →` : `🏁 ${D[i].n}번 라운드 완료!`}</button>`
     + (nx ? `<div class="rqend">${SUB.indexOf(k) + 2} / 3 · 이 문장의 ${SUBL[nx]} 문제가 이어져요</div>` : '');
@@ -1105,9 +1140,9 @@ function quizQ() {
     body = `<div class="bogi">보기 · ${q.words.map(w => `<span>${w}</span>`).join('')}</div><p class="qs-en">${esc2(q.text).replace(/\[\[(\d)\]\]/g, (m, b) => `<span class="blank">${'①②③④'[b]}</span>`)}</p>`
       + `<div class="wfields">${q.ans.map((_, b) => `<label>${'①②③④'[b]}<input data-b="${b}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="${b === q.ans.length - 1 ? 'done' : 'next'}"></label>`).join('')}</div><button class="big" id="wSubmit">제출 →</button>`;
   }
-  const head = Q.mode === 'round' ? `<span class="qno">${D[i].n}번 문장 · ${SUBL[k]}</span>` : `<span class="qno">문제 ${Q.i + 1} / ${N}<span class="qkind">${SUBL[k]}</span></span>`;
+  const head = Q.mode === 'round' ? `<span class="qno">${D[i].n}번 문장 · ${SUBL[k]}${Q.practice ? '<span class="pbadge">다시 풀기 · 연습</span>' : ''}</span>` : `<span class="qno">문제 ${Q.i + 1} / ${N}<span class="qkind">${SUBL[k]}</span></span>`;
   { const tg = Q.mode === 'round' ? $('chips') : box, y = tg.getBoundingClientRect().top + scrollY - 8; if (Q.i === 0 || Q.mode === 'round') setTimeout(() => window.scrollTo(0, Math.max(0, y)), 0); }
-  box.innerHTML = `<div class="qcard"><div class="qtop">${head}<span class="sec" id="qsec">${sec}</span></div><div class="tbar"><i id="qbar"></i></div>${itemBar(k, i)}${body}</div>`;
+  box.innerHTML = `<div class="qcard"><div class="qtop">${head}<span class="sec" id="qsec">${sec}</span></div><div class="tbar"><i id="qbar"></i></div>${Q.practice ? '' : itemBar(k, i)}${body}</div>`;
   if (k === 'g') box.querySelectorAll('.gopt').forEach(b => b.onclick = () => quizAnswer(+b.dataset.j, b));
   else if (k === 'r') box.querySelectorAll('.ropt').forEach(b => b.onclick = () => quizAnswer(+b.dataset.j, b));
   else {
@@ -1116,8 +1151,8 @@ function quizQ() {
     $('wSubmit').onclick = () => quizAnswer(ins.map(x => x.value));
     setTimeout(() => ins[0] && ins[0].focus(), 50);
   }
-  bindItems(k, i);
-  if (Q.mode === 'round') ['l', 's'].forEach(id => { if ((Q.used[i + k] || '').includes(id) && owned(id)) applyItem(id, k, i); });   // 새로고침 뒤 이미 쓴 투시경·가위 복원
+  if (!Q.practice) bindItems(k, i);
+  if (Q.mode === 'round' && !Q.practice) ['l', 's'].forEach(id => { if ((Q.used[i + k] || '').includes(id) && owned(id)) applyItem(id, k, i); });   // 새로고침 뒤 이미 쓴 투시경·가위 복원
   clearInterval(Q.timer);
   Q.timer = setInterval(() => {
     if (!Q.running) { clearInterval(Q.timer); return; }
@@ -1143,8 +1178,9 @@ function quizAnswer(v, btn, timeout) {
   }
   if (Q.mode === 'round') {
     Q.running = false;
-    rnd[i] = Object.assign({}, rnd[i] || {}, { [k]: k === 'w' ? (v || []).map(x => String(x).slice(0, 60)) : v });
-    store.set('rnd', rnd); saveTime();
+    if (!Q.practice) { rnd[i] = Object.assign({}, rnd[i] || {}, { [k]: k === 'w' ? (v || []).map(x => String(x).slice(0, 60)) : v }); store.set('rnd', rnd); }
+    else { prac.n = (prac.n || 0) + 1; if (isOk(k, i, v)) prac.ok = (prac.ok || 0) + 1; store.set('prac', prac); }
+    saveTime();
     setTimeout(() => { if (Q.mode === 'round' && !$('rqBox').hidden) rqFeedback(i, k, v); }, 800);
     return;
   }
